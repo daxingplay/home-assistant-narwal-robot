@@ -62,6 +62,18 @@ async def test_config_flow_and_setup(hass: HomeAssistant) -> None:
 
     with (
         patch(
+            "custom_components.narwal_robot.async_get_clientsession",
+            return_value=None,
+        ),
+        patch(
+            "custom_components.narwal_robot.config_flow.async_get_clientsession",
+            return_value=None,
+        ),
+        patch(
+            "custom_components.narwal_robot.coordinator.async_get_clientsession",
+            return_value=None,
+        ),
+        patch(
             "custom_components.narwal_robot.config_flow.NarwalCloudClient.login",
             new=AsyncMock(return_value="mock-token"),
         ),
