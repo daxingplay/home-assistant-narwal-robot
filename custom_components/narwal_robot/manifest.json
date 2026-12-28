@@ -1,0 +1,15 @@
+{
+  "domain": "narwal_robot",
+  "name": "Narwal Robot",
+  "codeowners": [
+    "@daxingplay"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/daxingplay/home-assistant-narwal-robot",
+  "iot_class": "cloud_push",
+  "issue_tracker": "https://github.com/daxingplay/home-assistant-narwal-robot/issues",
+  "requirements": [
+    "pynarwalrobot==0.1.0"
+  ],
+  "version": "0.1.0"
+}

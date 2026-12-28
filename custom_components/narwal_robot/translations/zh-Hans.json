@@ -1,0 +1,69 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "连接云鲸机器人（云端）",
+        "description": "输入您的云鲸智能账号信息（填写手机号或邮箱，以及密码）。",
+        "data": {
+          "region": "云端区域",
+          "area_code": "手机号区号",
+          "mobile": "手机号（中国大陆账号）",
+          "email": "邮箱（可选）",
+          "password": "密码"
+        }
+      },
+      "select_device": {
+        "title": "选择云鲸机器人",
+        "description": "选择要添加到 Home Assistant 的机器人。",
+        "data": {
+          "device_id": "机器人"
+        }
+      }
+    },
+    "error": {
+      "missing_account": "请输入手机号或邮箱。",
+      "invalid_auth": "账号或密码不正确。",
+      "cannot_connect": "无法连接云鲸服务器。",
+      "no_devices": "当前账号下未找到绑定的机器人。",
+      "unknown": "连接云鲸云端时发生未知错误。"
+    },
+    "abort": {
+      "already_configured": "该云鲸机器人已配置。",
+      "reauth_successful": "重新认证成功。"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "云鲸机器人选项",
+        "data": {
+          "poll_interval": "状态轮询间隔（秒）"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "battery": { "name": "电量" },
+      "status": { "name": "状态" },
+      "clean_mode": { "name": "当前模块" },
+      "error": { "name": "故障" },
+      "working_progress": { "name": "清洁进度" },
+      "cleaned_area": { "name": "已清洁面积" },
+      "duration": { "name": "清洁时长" },
+      "clean_water_tank": { "name": "清水箱状态" },
+      "dirty_water_tank": { "name": "污水箱状态" },
+      "dust_box": { "name": "尘盒状态" }
+    },
+    "button": {
+      "wash_mop": { "name": "清洗拖布" },
+      "locate": { "name": "定位机器人" },
+      "build_map": { "name": "建图" },
+      "reboot": { "name": "重启机器人" }
+    },
+    "select": {
+      "volume": { "name": "语音音量" },
+      "language": { "name": "语音语言" }
+    }
+  }
+}

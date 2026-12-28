@@ -1,0 +1,69 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Narwal Robot (Cloud)",
+        "description": "Enter your Narwal (云鲸智能) account credentials. Provide either a phone number or an email address.",
+        "data": {
+          "region": "Cloud Region",
+          "area_code": "Phone Country Code",
+          "mobile": "Phone Number (for CN accounts)",
+          "email": "Email Address (optional)",
+          "password": "Password"
+        }
+      },
+      "select_device": {
+        "title": "Select Narwal Robot",
+        "description": "Choose which robot to add to Home Assistant.",
+        "data": {
+          "device_id": "Robot"
+        }
+      }
+    },
+    "error": {
+      "missing_account": "Enter either a phone number or an email address.",
+      "invalid_auth": "Invalid account credentials.",
+      "cannot_connect": "Unable to reach Narwal cloud servers.",
+      "no_devices": "No robots found on this Narwal account.",
+      "unknown": "Unexpected error communicating with Narwal cloud."
+    },
+    "abort": {
+      "already_configured": "This Narwal robot is already configured.",
+      "reauth_successful": "Re-authentication succeeded."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Narwal Robot Options",
+        "data": {
+          "poll_interval": "Status Poll Interval (seconds)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "battery": { "name": "Battery" },
+      "status": { "name": "Status" },
+      "clean_mode": { "name": "Installed Module" },
+      "error": { "name": "Error" },
+      "working_progress": { "name": "Cleaning Progress" },
+      "cleaned_area": { "name": "Cleaned Area" },
+      "duration": { "name": "Cleaning Duration" },
+      "clean_water_tank": { "name": "Clean Water Tank" },
+      "dirty_water_tank": { "name": "Dirty Water Tank" },
+      "dust_box": { "name": "Dust Box" }
+    },
+    "button": {
+      "wash_mop": { "name": "Wash Mop" },
+      "locate": { "name": "Locate Robot" },
+      "build_map": { "name": "Build Map" },
+      "reboot": { "name": "Reboot Robot" }
+    },
+    "select": {
+      "volume": { "name": "Voice Volume" },
+      "language": { "name": "Voice Language" }
+    }
+  }
+}
