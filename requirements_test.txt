@@ -1,2 +1,2 @@
 pytest-homeassistant-custom-component>=0.13.99
-git+https://github.com/daxingplay/pynarwalrobot.git
+pynarwalrobot==0.1.0
