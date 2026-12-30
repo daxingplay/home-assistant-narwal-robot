@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from homeassistant.helpers.selector import TextSelector, TextSelectorType
 from pynarwalrobot import NarwalDevice, NarwalRobotState
 
 from custom_components.narwal_robot.const import (
@@ -114,6 +115,14 @@ async def test_config_flow_and_setup(hass: HomeAssistant) -> None:
             DOMAIN, context={"source": "user"}
         )
         assert result["type"] == "form"
+        pw_validator = next(
+            val
+            for key, val in result["data_schema"].schema.items()
+            if getattr(key, "schema", None) == CONF_PASSWORD
+        )
+        assert isinstance(pw_validator, TextSelector)
+        assert pw_validator.config["type"] == TextSelectorType.PASSWORD
+
         result2 = await hass.config_entries.flow.async_configure(
             result["flow_id"],
             {

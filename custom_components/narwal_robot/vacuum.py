@@ -5,20 +5,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.vacuum import (
-    STATE_CLEANING,
-    STATE_DOCKED,
-    STATE_ERROR,
-    STATE_IDLE,
-    STATE_PAUSED,
-    STATE_RETURNING,
     StateVacuumEntity,
+    VacuumActivity,
     VacuumEntityFeature,
 )
-
-try:
-    from homeassistant.components.vacuum import VacuumActivity
-except ImportError:  # Home Assistant < 2025.1
-    VacuumActivity = None  # type: ignore[assignment,misc]
 
 from .const import DOMAIN
 from .entity import NarwalRobotEntity
@@ -65,41 +55,30 @@ class NarwalVacuum(NarwalRobotEntity, StateVacuumEntity):
         """Initialize the vacuum entity."""
         super().__init__(coordinator, "vacuum")
 
-    def _compute_state_str(self) -> str | None:
+    @property
+    def activity(self) -> VacuumActivity | None:
+        """Return the current vacuum activity."""
         state = self.coordinator.data
         if state is None:
             return None
         code = state.robot_status
         if state.error_code and code not in _CLEANING_CODES:
-            result = STATE_ERROR
+            result = VacuumActivity.ERROR
         elif code in _CLEANING_CODES:
-            result = STATE_CLEANING
+            result = VacuumActivity.CLEANING
         elif code in _PAUSED_CODES:
-            result = STATE_PAUSED
+            result = VacuumActivity.PAUSED
         elif code in _RETURNING_CODES:
-            result = STATE_RETURNING
+            result = VacuumActivity.RETURNING
         elif code in _DOCKED_CODES:
             result = (
-                STATE_IDLE
+                VacuumActivity.IDLE
                 if state.station_contact is False and code == _IDLE_CODE
-                else STATE_DOCKED
+                else VacuumActivity.DOCKED
             )
         else:
-            result = STATE_IDLE
+            result = VacuumActivity.IDLE
         return result
-
-    @property
-    def activity(self) -> Any:
-        """Return VacuumActivity on Home Assistant 2025.1+."""
-        val = self._compute_state_str()
-        if val is None or VacuumActivity is None:
-            return val
-        return VacuumActivity(val)
-
-    @property
-    def state(self) -> str | None:
-        """Return vacuum state string (compatible across HA versions)."""
-        return self._compute_state_str()
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

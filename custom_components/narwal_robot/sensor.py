@@ -11,14 +11,7 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import PERCENTAGE, UnitOfTime
-
-try:
-    from homeassistant.const import UnitOfArea
-
-    UNIT_SQUARE_METERS = UnitOfArea.SQUARE_METERS
-except ImportError:  # Home Assistant < 2024.x
-    UNIT_SQUARE_METERS = "m²"
+from homeassistant.const import PERCENTAGE, UnitOfArea, UnitOfTime
 
 from .const import DOMAIN
 from .entity import NarwalRobotEntity
@@ -93,7 +86,7 @@ SENSORS: tuple[NarwalSensorSpec, ...] = (
             translation_key="cleaned_area",
             icon="mdi:texture-box",
             state_class=SensorStateClass.MEASUREMENT,
-            native_unit_of_measurement=UNIT_SQUARE_METERS,
+            native_unit_of_measurement=UnitOfArea.SQUARE_METERS,
         ),
         value_fn=lambda s: s.cleaned_area,
     ),
