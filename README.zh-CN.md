@@ -22,7 +22,8 @@
 
 ### 通过 HACS 安装（推荐）
 
-1. 在 Home Assistant 中打开 **HACS → 集成 → 右上角菜单 → 自定义存储库**。
-2. 添加 `https://github.com/daxingplay/home-assistant-narwal-robot`，类别选择 **集成（Integration）**。
-3. 搜索并安装 **Narwal Robot**，然后重启 Home Assistant。
-4. 前往 **设置 → 设备与服务 → 添加集成 → 搜索 Narwal Robot**，输入云鲸账号登录即可。
+1. 在 Home Assistant 中打开 **HACS**，直接搜索 **Narwal Robot**。
+2. 点击 **下载（Download）**，然后重启 Home Assistant。
+3. 前往 **设置 → 设备与服务 → 添加集成 → 搜索 Narwal Robot**，输入云鲸账号登录即可。
+
+*（如果在搜索中尚未出现，可在 **HACS → 右上角菜单 → 自定义存储库** 中手动添加 `https://github.com/daxingplay/home-assistant-narwal-robot`，类别选择 **集成（Integration）**。）*

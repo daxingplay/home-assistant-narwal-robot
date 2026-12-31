@@ -1,6 +1,7 @@
 # Narwal Robot for Home Assistant
 
-[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
+[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/integration)
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=daxingplay&repository=home-assistant-narwal-robot&category=integration)
 
 Custom Home Assistant integration for **Narwal (云鲸)** floor-cleaning robots, powered by [`pynarwalrobot`](https://github.com/daxingplay/pynarwalrobot).
 
@@ -25,10 +26,11 @@ Custom Home Assistant integration for **Narwal (云鲸)** floor-cleaning robots,
 
 ### Via HACS (Recommended)
 
-1. Open **HACS → Integrations → ⋮ → Custom repositories**.
-2. Add `https://github.com/daxingplay/home-assistant-narwal-robot` with category **Integration**.
-3. Install **Narwal Robot** and restart Home Assistant.
-4. Go to **Settings → Devices & Services → Add Integration → Narwal Robot**.
+1. Open **HACS** in Home Assistant and search for **Narwal Robot**.
+2. Click **Download** and restart Home Assistant.
+3. Go to **Settings → Devices & Services → Add Integration → Narwal Robot**.
+
+*(If it does not appear in search yet, add `https://github.com/daxingplay/home-assistant-narwal-robot` via **HACS → ⋮ → Custom repositories** with category **Integration**.)*
 
 ### Manual
 

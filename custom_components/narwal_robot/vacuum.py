@@ -23,6 +23,7 @@ if TYPE_CHECKING:
 _CLEANING_CODES = {200, 202, 300, 302, 400, 402, 404, 406, 700, 1000}
 _PAUSED_CODES = {201, 301, 303, 401, 403, 405, 407, 601, 701, 902}
 _RETURNING_CODES = {600, 901}
+_PAUSABLE_CODES = _CLEANING_CODES | _RETURNING_CODES
 _DOCKED_CODES = {100, 500, 903}
 _IDLE_CODE = 100
 
@@ -114,7 +115,10 @@ class NarwalVacuum(NarwalRobotEntity, StateVacuumEntity):
         )
 
     async def async_pause(self) -> None:
-        """Pause the current task."""
+        """Pause the current task only when the robot is in a pausable state."""
+        state = self.coordinator.data
+        if state is None or state.robot_status not in _PAUSABLE_CODES:
+            return
         await self.coordinator.async_send_action(
             "pause", self.coordinator.ws.pause_or_resume()
         )
