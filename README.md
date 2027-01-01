@@ -1,6 +1,16 @@
 # Narwal Robot for Home Assistant
 
-[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/integration)
+[![GitHub Release][releases-shield]][releases]
+[![Tests][tests-shield]][tests]
+[![Validate][validate-shield]][validate]
+[![Lint][lint-shield]][lint]
+[![License][license-shield]][license]
+
+[![HACS Default][hacs-shield]][hacs]
+[![Home Assistant][ha-shield]][ha]
+[![GitHub Activity][commits-shield]][commits]
+[![Maintainer][maintainer-shield]][maintainer]
+
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=daxingplay&repository=home-assistant-narwal-robot&category=integration)
 
 Custom Home Assistant integration for **Narwal (云鲸)** floor-cleaning robots, powered by [`pynarwalrobot`](https://github.com/daxingplay/pynarwalrobot).
@@ -56,3 +66,22 @@ data:
 python3 -m pip install -r requirements_test.txt
 pytest -v tests
 ```
+
+[releases-shield]: https://img.shields.io/github/v/release/daxingplay/home-assistant-narwal-robot?style=flat-square
+[releases]: https://github.com/daxingplay/home-assistant-narwal-robot/releases
+[tests-shield]: https://img.shields.io/github/actions/workflow/status/daxingplay/home-assistant-narwal-robot/test.yml?branch=main&label=tests&style=flat-square
+[tests]: https://github.com/daxingplay/home-assistant-narwal-robot/actions/workflows/test.yml
+[validate-shield]: https://img.shields.io/github/actions/workflow/status/daxingplay/home-assistant-narwal-robot/validate.yml?branch=main&label=validate&style=flat-square
+[validate]: https://github.com/daxingplay/home-assistant-narwal-robot/actions/workflows/validate.yml
+[lint-shield]: https://img.shields.io/github/actions/workflow/status/daxingplay/home-assistant-narwal-robot/lint.yml?branch=main&label=lint&style=flat-square
+[lint]: https://github.com/daxingplay/home-assistant-narwal-robot/actions/workflows/lint.yml
+[license-shield]: https://img.shields.io/github/license/daxingplay/home-assistant-narwal-robot?style=flat-square
+[license]: https://github.com/daxingplay/home-assistant-narwal-robot/blob/main/LICENSE
+[hacs-shield]: https://img.shields.io/badge/HACS-Default-41BDF5.svg?style=flat-square
+[hacs]: https://github.com/hacs/integration
+[ha-shield]: https://img.shields.io/badge/Home%20Assistant-2025.1%2B-41BDF5.svg?style=flat-square&logo=home-assistant
+[ha]: https://www.home-assistant.io/
+[commits-shield]: https://img.shields.io/github/commit-activity/y/daxingplay/home-assistant-narwal-robot?style=flat-square
+[commits]: https://github.com/daxingplay/home-assistant-narwal-robot/commits/main
+[maintainer-shield]: https://img.shields.io/badge/maintainer-%40daxingplay-blue.svg?style=flat-square
+[maintainer]: https://github.com/daxingplay
