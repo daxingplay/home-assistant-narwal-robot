@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.vacuum import (
@@ -9,6 +10,7 @@ from homeassistant.components.vacuum import (
     VacuumActivity,
     VacuumEntityFeature,
 )
+from homeassistant.exceptions import ServiceValidationError
 
 from .const import DOMAIN
 from .entity import NarwalRobotEntity
@@ -26,6 +28,45 @@ _RETURNING_CODES = {600, 901}
 _PAUSABLE_CODES = _CLEANING_CODES | _RETURNING_CODES
 _DOCKED_CODES = {100, 500, 903}
 _IDLE_CODE = 100
+_START_CLEAN_KEYS: frozenset[str] = frozenset({"clean_order", "floor_type", "quick"})
+
+
+def _parse_int_list(value: Any, field_name: str) -> list[int] | None:
+    """Validate an optional list of integers for start_clean parameters."""
+    if value is None:
+        return None
+    if not isinstance(value, list) or any(
+        isinstance(item, bool) or not isinstance(item, int) for item in value
+    ):
+        msg = f"start_clean parameter '{field_name}' must be a list of integers"
+        raise ServiceValidationError(msg)
+    return list(value)
+
+
+def _parse_start_clean_params(
+    params: dict[str, Any] | list[Any] | None,
+) -> tuple[list[int] | None, list[int] | None, bool]:
+    """Validate start_clean shortcut parameters before sending a command."""
+    if params is None:
+        return None, None, False
+    if not isinstance(params, Mapping):
+        msg = "start_clean params must be a mapping"
+        raise ServiceValidationError(msg)
+    unknown_keys = sorted(str(key) for key in params if key not in _START_CLEAN_KEYS)
+    if unknown_keys:
+        msg = f"Unsupported start_clean parameter(s): {', '.join(unknown_keys)}"
+        raise ServiceValidationError(msg)
+    clean_order = _parse_int_list(params.get("clean_order"), "clean_order")
+    floor_type = _parse_int_list(params.get("floor_type"), "floor_type")
+    quick_raw = params.get("quick", False)
+    if quick_raw is None:
+        quick = False
+    elif isinstance(quick_raw, bool):
+        quick = quick_raw
+    else:
+        msg = "start_clean parameter 'quick' must be a boolean"
+        raise ServiceValidationError(msg)
+    return clean_order, floor_type, quick
 
 
 async def async_setup_entry(
@@ -149,17 +190,19 @@ class NarwalVacuum(NarwalRobotEntity, StateVacuumEntity):
         **_kwargs: Any,
     ) -> None:
         """Send a high-level shortcut or raw /pita/... WebSocket service command."""
-        param_dict = params if isinstance(params, dict) else {}
         if command == "start_clean":
+            clean_order, floor_type, quick = _parse_start_clean_params(params)
             await self.coordinator.async_send_action(
                 command,
                 self.coordinator.ws.start_clean(
-                    clean_order=param_dict.get("clean_order"),
-                    floor_type=param_dict.get("floor_type"),
-                    quick=bool(param_dict.get("quick", False)),
+                    clean_order=clean_order,
+                    floor_type=floor_type,
+                    quick=quick,
                 ),
             )
-        elif command == "wash_mop":
+            return
+        param_dict = params if isinstance(params, dict) else {}
+        if command == "wash_mop":
             await self.coordinator.async_send_action(
                 command, self.coordinator.ws.wash_mop()
             )

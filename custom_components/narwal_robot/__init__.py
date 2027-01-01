@@ -36,6 +36,7 @@ from .const import (
     LOGIN_TYPE_EMAIL,
 )
 from .coordinator import NarwalRobotCoordinator
+from .helpers import device_metadata_dict, merge_device_metadata
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -68,18 +69,13 @@ async def _async_resolve_device(
     else:
         matched = next((d for d in devices if d.device_id == device_id), None)
         if matched is not None:
-            refreshed = {
-                CONF_ROBOT_ID: matched.robot_id,
-                CONF_DEVICE_NAME: matched.name,
-                CONF_ROBOT_MODEL: matched.model,
-                CONF_FIRMWARE_VERSION: matched.firmware_version,
-                CONF_INNER_FIRMWARE_VERSION: matched.inner_firmware_version,
-            }
+            merged = merge_device_metadata(entry.data, matched)
+            refreshed = device_metadata_dict(merged)
             if any(entry.data.get(k) != v for k, v in refreshed.items()):
                 hass.config_entries.async_update_entry(
                     entry, data={**entry.data, **refreshed}
                 )
-            return matched
+            return merged
 
     return NarwalDevice(
         device_id=device_id,
@@ -124,21 +120,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
+    loaded_options = dict(entry.options)
+
+    async def _async_options_updated(
+        cb_hass: HomeAssistant, cb_entry: ConfigEntry
+    ) -> None:
+        """Reload config entry only when options change."""
+        if dict(cb_entry.options) != loaded_options:
+            await cb_hass.config_entries.async_reload(cb_entry.entry_id)
+
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
-
-
-async def _async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Reload config entry when options change."""
-    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a Narwal Robot config entry."""
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if not unload_ok:
+        return False
     coordinator: NarwalRobotCoordinator | None = hass.data.get(DOMAIN, {}).pop(
         entry.entry_id, None
     )
     if coordinator is not None:
         await coordinator.async_shutdown()
-    return unload_ok
+    return True

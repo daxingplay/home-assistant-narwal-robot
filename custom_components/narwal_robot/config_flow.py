@@ -27,17 +27,12 @@ from pynarwalrobot import (
 from .const import (
     CONF_AREA_CODE,
     CONF_DEVICE_ID,
-    CONF_DEVICE_NAME,
     CONF_EMAIL,
-    CONF_FIRMWARE_VERSION,
-    CONF_INNER_FIRMWARE_VERSION,
     CONF_LOGIN_TYPE,
     CONF_MOBILE,
     CONF_PASSWORD,
     CONF_POLL_INTERVAL,
     CONF_REGION,
-    CONF_ROBOT_ID,
-    CONF_ROBOT_MODEL,
     DEFAULT_POLL_INTERVAL,
     DOMAIN,
     LOGIN_TYPE_EMAIL,
@@ -45,6 +40,7 @@ from .const import (
     MAX_POLL_INTERVAL,
     MIN_POLL_INTERVAL,
 )
+from .helpers import device_metadata_dict, merge_device_metadata
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -52,18 +48,6 @@ if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigFlowResult
 
 _LOGGER = logging.getLogger(__name__)
-
-
-def _device_metadata_dict(device: NarwalDevice) -> dict[str, Any]:
-    """Extract device metadata fields persisted in config entry data."""
-    return {
-        CONF_DEVICE_ID: device.device_id,
-        CONF_ROBOT_ID: device.robot_id,
-        CONF_DEVICE_NAME: device.name,
-        CONF_ROBOT_MODEL: device.model,
-        CONF_FIRMWARE_VERSION: device.firmware_version,
-        CONF_INNER_FIRMWARE_VERSION: device.inner_firmware_version,
-    }
 
 
 class NarwalRobotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -86,9 +70,10 @@ class NarwalRobotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             matched = next((d for d in devices if d.device_id == target_id), None)
             if matched is None:
                 return None, "reauth_device_mismatch"
+            merged = merge_device_metadata(self._reauth_entry.data, matched)
             data_updates = {
                 **self._auth_data,
-                **_device_metadata_dict(matched),
+                **device_metadata_dict(merged),
             }
             return (
                 self.async_update_reload_and_abort(
@@ -206,7 +191,7 @@ class NarwalRobotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._abort_if_unique_id_configured()
         data = {
             **self._auth_data,
-            **_device_metadata_dict(device),
+            **device_metadata_dict(device),
         }
         return self.async_create_entry(
             title=f"{device.name} ({device.model})", data=data
