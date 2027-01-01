@@ -105,11 +105,14 @@ class NarwalVacuum(NarwalRobotEntity, StateVacuumEntity):
     async def async_start(self) -> None:
         """Start or resume cleaning."""
         state = self.coordinator.data
-        if state is not None and state.robot_status in _PAUSED_CODES:
-            await self.coordinator.async_send_action(
-                "resume", self.coordinator.ws.pause_or_resume()
-            )
-            return
+        if state is not None:
+            if state.robot_status in _PAUSABLE_CODES:
+                return
+            if state.robot_status in _PAUSED_CODES:
+                await self.coordinator.async_send_action(
+                    "resume", self.coordinator.ws.pause_or_resume()
+                )
+                return
         await self.coordinator.async_send_action(
             "start", self.coordinator.ws.start_clean()
         )

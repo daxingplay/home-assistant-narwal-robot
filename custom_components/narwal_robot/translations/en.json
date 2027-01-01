@@ -25,6 +25,7 @@
       "invalid_auth": "Invalid account credentials.",
       "cannot_connect": "Unable to reach Narwal cloud servers.",
       "no_devices": "No robots found on this Narwal account.",
+      "reauth_device_mismatch": "This account does not own the configured Narwal robot.",
       "unknown": "Unexpected error communicating with Narwal cloud."
     },
     "abort": {
@@ -45,9 +46,84 @@
   "entity": {
     "sensor": {
       "battery": { "name": "Battery" },
-      "status": { "name": "Status" },
-      "clean_mode": { "name": "Installed Module" },
-      "error": { "name": "Error" },
+      "status": {
+        "name": "Status",
+        "state": {
+          "charging": "Charging",
+          "cleaning": "Cleaning",
+          "drying_mop": "Drying mop",
+          "exiting_station": "Exiting station",
+          "exiting_station_paused": "Exiting station (paused)",
+          "idle": "Idle",
+          "mapping": "Mapping",
+          "mapping_paused": "Mapping (paused)",
+          "mopping": "Mopping",
+          "paused": "Paused",
+          "relocating": "Relocating",
+          "returning": "Returning to dock",
+          "returning_paused": "Returning to dock (paused)",
+          "returning_to_wash": "Returning to wash mop",
+          "returning_to_wash_paused": "Returning to wash mop (paused)",
+          "sweeping": "Sweeping",
+          "upgrading": "Upgrading firmware",
+          "washing_mop": "Washing mop",
+          "washing_mop_paused": "Washing mop (paused)"
+        }
+      },
+      "clean_mode": {
+        "name": "Installed Module",
+        "state": {
+          "mop": "Mop",
+          "sweep": "Sweep"
+        }
+      },
+      "error": {
+        "name": "Error",
+        "state": {
+          "battery_abnormal": "Battery abnormal",
+          "brush_abnormal": "Brush abnormal",
+          "build_map_error": "Map building error",
+          "build_map_fail": "Map building failed",
+          "building_disabled_while_cleaning": "Map building disabled while cleaning",
+          "bumper_sensor_abnormal": "Bumper sensor abnormal",
+          "cannot_connect_robot": "Cannot connect to robot",
+          "cannot_find_base": "Cannot find base station",
+          "clean_module_mismatch": "Cleaning module mismatch",
+          "clean_water_tank_check": "Check clean water tank",
+          "cliff_sensor_abnormal": "Cliff sensor abnormal",
+          "detergent_error": "Detergent error",
+          "detergent_exhausted": "Detergent exhausted",
+          "dirty_water_tank_check": "Check dirty water tank",
+          "dust_box_needs_cleaning": "Dust box needs cleaning",
+          "dust_box_uninstalled": "Dust box not installed",
+          "dust_fan_abnormal": "Dust fan abnormal",
+          "exit_base_fail": "Failed to exit base station",
+          "humidity_abnormal": "Humidity setting abnormal",
+          "low_power": "Low battery",
+          "magnetic_sensor_abnormal": "Magnetic sensor abnormal",
+          "module_mismatch_in_mapping": "Module mismatch during mapping",
+          "no_map": "No map available",
+          "none": "None",
+          "operation_disabled_while_building": "Operation disabled while building map",
+          "operation_disabled_while_splitting": "Operation disabled while splitting rooms",
+          "outside_map": "Robot outside map",
+          "outside_station": "Robot outside base station",
+          "overlap_forbidden": "Overlapping forbidden zone",
+          "radar_sensor_abnormal": "Radar sensor abnormal",
+          "recall_disabled_while_building": "Recall disabled while building map",
+          "repeat_operation": "Duplicate operation",
+          "station_abnormal": "Base station abnormal",
+          "stuck": "Robot stuck",
+          "suspended": "Robot lifted / suspended",
+          "system_error": "System error",
+          "unknown_error": "Unknown error",
+          "wall_sensor_abnormal": "Wall sensor abnormal",
+          "washboard_check": "Check washboard",
+          "water_overflow": "Water overflow detected",
+          "wheel_abnormal": "Wheel abnormal",
+          "wheel_slip": "Wheel slipping"
+        }
+      },
       "working_progress": { "name": "Cleaning Progress" },
       "cleaned_area": { "name": "Cleaned Area" },
       "duration": { "name": "Cleaning Duration" },
@@ -62,8 +138,22 @@
       "reboot": { "name": "Reboot Robot" }
     },
     "select": {
-      "volume": { "name": "Voice Volume" },
-      "language": { "name": "Voice Language" }
+      "volume": {
+        "name": "Voice Volume",
+        "state": {
+          "mute": "Mute",
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "language": {
+        "name": "Voice Language",
+        "state": {
+          "chinese": "Chinese",
+          "english": "English"
+        }
+      }
     }
   }
 }

@@ -12,6 +12,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import PERCENTAGE, UnitOfArea, UnitOfTime
+from pynarwalrobot import CLEAN_MODE_NAMES, J1_ERROR_MAP, J1_STATUS_MAP
 
 from .const import DOMAIN
 from .entity import NarwalRobotEntity
@@ -25,6 +26,39 @@ if TYPE_CHECKING:
     from pynarwalrobot import NarwalRobotState
 
     from .coordinator import NarwalRobotCoordinator
+
+_UNKNOWN_ERROR_STATE = "unknown_error"
+_STATUS_OPTIONS: list[str] = sorted(
+    {name for code, name in J1_STATUS_MAP.items() if code != 0}
+    | {"sweeping", "mopping"}
+)
+_STATUS_OPTION_SET: frozenset[str] = frozenset(_STATUS_OPTIONS)
+_CLEAN_MODE_OPTIONS: list[str] = sorted(set(CLEAN_MODE_NAMES.values()))
+_CLEAN_MODE_OPTION_SET: frozenset[str] = frozenset(_CLEAN_MODE_OPTIONS)
+_ERROR_OPTIONS: list[str] = sorted(set(J1_ERROR_MAP.values()) | {_UNKNOWN_ERROR_STATE})
+_ERROR_OPTION_SET: frozenset[str] = frozenset(_ERROR_OPTIONS)
+
+
+def _status_value(state: NarwalRobotState) -> str | None:
+    """Return a known status enum key, or None when unknown."""
+    if state.robot_status == 0:
+        return None
+    name = state.status_name
+    return name if name in _STATUS_OPTION_SET else None
+
+
+def _clean_mode_value(state: NarwalRobotState) -> str | None:
+    """Return a known clean mode enum key, or None when unknown."""
+    if state.clean_mode is None:
+        return None
+    name = state.clean_mode_name
+    return name if name in _CLEAN_MODE_OPTION_SET else None
+
+
+def _error_value(state: NarwalRobotState) -> str:
+    """Return a known error enum key, falling back to 'unknown_error'."""
+    name = state.error_name
+    return name if name in _ERROR_OPTION_SET else _UNKNOWN_ERROR_STATE
 
 
 @dataclass(frozen=True)
@@ -51,24 +85,30 @@ SENSORS: tuple[NarwalSensorSpec, ...] = (
             key="status",
             translation_key="status",
             icon="mdi:robot-vacuum",
+            device_class=SensorDeviceClass.ENUM,
+            options=_STATUS_OPTIONS,
         ),
-        value_fn=lambda s: s.status_name,
+        value_fn=_status_value,
     ),
     NarwalSensorSpec(
         description=SensorEntityDescription(
             key="clean_mode",
             translation_key="clean_mode",
             icon="mdi:broom",
+            device_class=SensorDeviceClass.ENUM,
+            options=_CLEAN_MODE_OPTIONS,
         ),
-        value_fn=lambda s: s.clean_mode_name if s.clean_mode is not None else None,
+        value_fn=_clean_mode_value,
     ),
     NarwalSensorSpec(
         description=SensorEntityDescription(
             key="error",
             translation_key="error",
             icon="mdi:alert-circle-outline",
+            device_class=SensorDeviceClass.ENUM,
+            options=_ERROR_OPTIONS,
         ),
-        value_fn=lambda s: s.error_name,
+        value_fn=_error_value,
     ),
     NarwalSensorSpec(
         description=SensorEntityDescription(

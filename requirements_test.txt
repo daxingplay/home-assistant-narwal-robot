@@ -1,2 +1,2 @@
 pytest-homeassistant-custom-component>=0.13.205
-pynarwalrobot==0.1.0
+pynarwalrobot==0.1.1

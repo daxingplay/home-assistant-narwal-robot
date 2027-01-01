@@ -25,6 +25,7 @@
       "invalid_auth": "账号或密码不正确。",
       "cannot_connect": "无法连接云鲸服务器。",
       "no_devices": "当前账号下未找到绑定的机器人。",
+      "reauth_device_mismatch": "该账号下未找到已配置的云鲸机器人。",
       "unknown": "连接云鲸云端时发生未知错误。"
     },
     "abort": {
@@ -45,9 +46,84 @@
   "entity": {
     "sensor": {
       "battery": { "name": "电量" },
-      "status": { "name": "状态" },
-      "clean_mode": { "name": "当前模块" },
-      "error": { "name": "故障" },
+      "status": {
+        "name": "状态",
+        "state": {
+          "charging": "充电中",
+          "cleaning": "清洁中",
+          "drying_mop": "烘干拖布中",
+          "exiting_station": "出站中",
+          "exiting_station_paused": "出站已暂停",
+          "idle": "待机",
+          "mapping": "建图中",
+          "mapping_paused": "建图已暂停",
+          "mopping": "拖地中",
+          "paused": "已暂停",
+          "relocating": "重新定位中",
+          "returning": "回充中",
+          "returning_paused": "回充已暂停",
+          "returning_to_wash": "回洗拖布中",
+          "returning_to_wash_paused": "回洗拖布已暂停",
+          "sweeping": "扫地中",
+          "upgrading": "固件升级中",
+          "washing_mop": "清洗拖布中",
+          "washing_mop_paused": "清洗拖布已暂停"
+        }
+      },
+      "clean_mode": {
+        "name": "当前模块",
+        "state": {
+          "mop": "拖地模块",
+          "sweep": "扫地模块"
+        }
+      },
+      "error": {
+        "name": "故障",
+        "state": {
+          "battery_abnormal": "电池异常",
+          "brush_abnormal": "边刷异常",
+          "build_map_error": "建图异常",
+          "build_map_fail": "建图失败",
+          "building_disabled_while_cleaning": "清洁中无法建图",
+          "bumper_sensor_abnormal": "碰撞传感器异常",
+          "cannot_connect_robot": "无法连接机器人",
+          "cannot_find_base": "无法找到基站",
+          "clean_module_mismatch": "清洁模块不匹配",
+          "clean_water_tank_check": "请检查清水箱",
+          "cliff_sensor_abnormal": "悬崖传感器异常",
+          "detergent_error": "清洁剂异常",
+          "detergent_exhausted": "清洁剂已用完",
+          "dirty_water_tank_check": "请检查污水箱",
+          "dust_box_needs_cleaning": "尘盒需要清理",
+          "dust_box_uninstalled": "未安装尘盒",
+          "dust_fan_abnormal": "风机异常",
+          "exit_base_fail": "出站失败",
+          "humidity_abnormal": "湿度设置异常",
+          "low_power": "电量过低",
+          "magnetic_sensor_abnormal": "磁传感器异常",
+          "module_mismatch_in_mapping": "建图时模块不匹配",
+          "no_map": "暂无地图",
+          "none": "无",
+          "operation_disabled_while_building": "建图中无法执行该操作",
+          "operation_disabled_while_splitting": "分区中无法执行该操作",
+          "outside_map": "机器人在地图外",
+          "outside_station": "机器人不在基站内",
+          "overlap_forbidden": "禁区重叠",
+          "radar_sensor_abnormal": "雷达传感器异常",
+          "recall_disabled_while_building": "建图中无法召回",
+          "repeat_operation": "重复操作",
+          "station_abnormal": "基站异常",
+          "stuck": "机器人被困",
+          "suspended": "机器人悬空",
+          "system_error": "系统异常",
+          "unknown_error": "未知故障",
+          "wall_sensor_abnormal": "沿墙传感器异常",
+          "washboard_check": "请检查清洗肋",
+          "water_overflow": "基站溢水",
+          "wheel_abnormal": "驱动轮异常",
+          "wheel_slip": "驱动轮打滑"
+        }
+      },
       "working_progress": { "name": "清洁进度" },
       "cleaned_area": { "name": "已清洁面积" },
       "duration": { "name": "清洁时长" },
@@ -62,8 +138,22 @@
       "reboot": { "name": "重启机器人" }
     },
     "select": {
-      "volume": { "name": "语音音量" },
-      "language": { "name": "语音语言" }
+      "volume": {
+        "name": "语音音量",
+        "state": {
+          "mute": "静音",
+          "low": "低",
+          "medium": "中",
+          "high": "高"
+        }
+      },
+      "language": {
+        "name": "语音语言",
+        "state": {
+          "chinese": "中文",
+          "english": "英文"
+        }
+      }
     }
   }
 }

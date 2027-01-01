@@ -47,9 +47,23 @@ from .const import (
 )
 
 if TYPE_CHECKING:
-    from homeassistant.data_entry_flow import FlowResult
+    from collections.abc import Mapping
+
+    from homeassistant.config_entries import ConfigFlowResult
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _device_metadata_dict(device: NarwalDevice) -> dict[str, Any]:
+    """Extract device metadata fields persisted in config entry data."""
+    return {
+        CONF_DEVICE_ID: device.device_id,
+        CONF_ROBOT_ID: device.robot_id,
+        CONF_DEVICE_NAME: device.name,
+        CONF_ROBOT_MODEL: device.model,
+        CONF_FIRMWARE_VERSION: device.firmware_version,
+        CONF_INNER_FIRMWARE_VERSION: device.inner_firmware_version,
+    }
 
 
 class NarwalRobotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -63,9 +77,33 @@ class NarwalRobotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._devices: list[NarwalDevice] = []
         self._reauth_entry: config_entries.ConfigEntry | None = None
 
+    async def _async_finish_login(
+        self, devices: list[NarwalDevice]
+    ) -> tuple[ConfigFlowResult | None, str | None]:
+        """Complete reauth or advance initial setup after login succeeds."""
+        if self._reauth_entry is not None:
+            target_id = self._reauth_entry.data.get(CONF_DEVICE_ID)
+            matched = next((d for d in devices if d.device_id == target_id), None)
+            if matched is None:
+                return None, "reauth_device_mismatch"
+            data_updates = {
+                **self._auth_data,
+                **_device_metadata_dict(matched),
+            }
+            return (
+                self.async_update_reload_and_abort(
+                    self._reauth_entry,
+                    data_updates=data_updates,
+                ),
+                None,
+            )
+        if len(devices) == 1:
+            return await self._create_device_entry(devices[0]), None
+        return await self.async_step_select_device(), None
+
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> ConfigFlowResult:
         """Handle initial login step (phone+password or email+password)."""
         errors: dict[str, str] = {}
 
@@ -112,27 +150,28 @@ class NarwalRobotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                             CONF_PASSWORD: password,
                         }
                         self._devices = devices
-                        if self._reauth_entry is not None:
-                            updated = {**self._reauth_entry.data, **self._auth_data}
-                            self.hass.config_entries.async_update_entry(
-                                self._reauth_entry, data=updated
-                            )
-                            await self.hass.config_entries.async_reload(
-                                self._reauth_entry.entry_id
-                            )
-                            return self.async_abort(reason="reauth_successful")
-                        if len(devices) == 1:
-                            return await self._create_device_entry(devices[0])
-                        return await self.async_step_select_device()
+                        flow_result, err_key = await self._async_finish_login(devices)
+                        if flow_result is not None:
+                            return flow_result
+                        if err_key is not None:
+                            errors["base"] = err_key
 
+        defaults: Mapping[str, Any] = (
+            user_input
+            if user_input is not None
+            else (self._reauth_entry.data if self._reauth_entry is not None else {})
+        )
         schema = vol.Schema(
             {
-                vol.Optional(CONF_REGION, default=DEFAULT_REGION): vol.In(
-                    ["cn", "us", "eu"]
-                ),
-                vol.Optional(CONF_AREA_CODE, default=DEFAULT_AREA_CODE): str,
-                vol.Optional(CONF_MOBILE, default=""): str,
-                vol.Optional(CONF_EMAIL, default=""): str,
+                vol.Optional(
+                    CONF_REGION, default=defaults.get(CONF_REGION, DEFAULT_REGION)
+                ): vol.In(["cn", "us", "eu"]),
+                vol.Optional(
+                    CONF_AREA_CODE,
+                    default=defaults.get(CONF_AREA_CODE, DEFAULT_AREA_CODE),
+                ): str,
+                vol.Optional(CONF_MOBILE, default=defaults.get(CONF_MOBILE, "")): str,
+                vol.Optional(CONF_EMAIL, default=defaults.get(CONF_EMAIL, "")): str,
                 vol.Required(CONF_PASSWORD): TextSelector(
                     TextSelectorConfig(type=TextSelectorType.PASSWORD)
                 ),
@@ -142,7 +181,7 @@ class NarwalRobotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_select_device(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> ConfigFlowResult:
         """Let the user choose which robot to configure when multiple exist."""
         device_map = {
             d.device_id: f"{d.name} ({d.model} - {d.device_id})" for d in self._devices
@@ -155,24 +194,19 @@ class NarwalRobotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         schema = vol.Schema({vol.Required(CONF_DEVICE_ID): vol.In(device_map)})
         return self.async_show_form(step_id="select_device", data_schema=schema)
 
-    async def async_step_reauth(self, _entry_data: dict[str, Any]) -> FlowResult:
+    async def async_step_reauth(
+        self, _entry_data: Mapping[str, Any]
+    ) -> ConfigFlowResult:
         """Handle reauthentication when credentials expire."""
-        self._reauth_entry = self.hass.config_entries.async_get_entry(
-            self.context["entry_id"]
-        )
+        self._reauth_entry = self._get_reauth_entry()
         return await self.async_step_user()
 
-    async def _create_device_entry(self, device: NarwalDevice) -> FlowResult:
+    async def _create_device_entry(self, device: NarwalDevice) -> ConfigFlowResult:
         await self.async_set_unique_id(device.device_id)
         self._abort_if_unique_id_configured()
         data = {
             **self._auth_data,
-            CONF_DEVICE_ID: device.device_id,
-            CONF_ROBOT_ID: device.robot_id,
-            CONF_DEVICE_NAME: device.name,
-            CONF_ROBOT_MODEL: device.model,
-            CONF_FIRMWARE_VERSION: device.firmware_version,
-            CONF_INNER_FIRMWARE_VERSION: device.inner_firmware_version,
+            **_device_metadata_dict(device),
         }
         return self.async_create_entry(
             title=f"{device.name} ({device.model})", data=data
@@ -192,7 +226,7 @@ class NarwalRobotOptionsFlow(config_entries.OptionsFlow):
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> ConfigFlowResult:
         """Manage the integration options."""
         if user_input is not None:
             return self.async_create_entry(title="", data=user_input)

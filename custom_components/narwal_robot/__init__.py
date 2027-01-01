@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING
 
 from homeassistant.const import Platform
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from pynarwalrobot import (
     DEFAULT_AREA_CODE,
     DEFAULT_REGION,
+    NarwalAuthError,
     NarwalCloudClient,
     NarwalDevice,
+    NarwalError,
 )
 
 from .const import (
@@ -37,12 +41,54 @@ if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
 
+_LOGGER = logging.getLogger(__name__)
+
 PLATFORMS: list[Platform] = [
     Platform.VACUUM,
     Platform.SENSOR,
     Platform.BUTTON,
     Platform.SELECT,
 ]
+
+
+async def _async_resolve_device(
+    hass: HomeAssistant, entry: ConfigEntry, cloud: NarwalCloudClient
+) -> NarwalDevice:
+    """Refresh device metadata from Narwal cloud, falling back to cached entry data."""
+    device_id = entry.data[CONF_DEVICE_ID]
+    try:
+        devices = await cloud.get_devices()
+    except NarwalAuthError as err:
+        raise ConfigEntryAuthFailed(str(err)) from err
+    except NarwalError as err:
+        _LOGGER.debug(
+            "Could not refresh Narwal device metadata on setup, using cached data: %s",
+            err,
+        )
+    else:
+        matched = next((d for d in devices if d.device_id == device_id), None)
+        if matched is not None:
+            refreshed = {
+                CONF_ROBOT_ID: matched.robot_id,
+                CONF_DEVICE_NAME: matched.name,
+                CONF_ROBOT_MODEL: matched.model,
+                CONF_FIRMWARE_VERSION: matched.firmware_version,
+                CONF_INNER_FIRMWARE_VERSION: matched.inner_firmware_version,
+            }
+            if any(entry.data.get(k) != v for k, v in refreshed.items()):
+                hass.config_entries.async_update_entry(
+                    entry, data={**entry.data, **refreshed}
+                )
+            return matched
+
+    return NarwalDevice(
+        device_id=device_id,
+        robot_id=entry.data[CONF_ROBOT_ID],
+        name=entry.data.get(CONF_DEVICE_NAME, "Narwal Robot"),
+        model=entry.data.get(CONF_ROBOT_MODEL, "J1"),
+        firmware_version=entry.data.get(CONF_FIRMWARE_VERSION, ""),
+        inner_firmware_version=entry.data.get(CONF_INNER_FIRMWARE_VERSION, ""),
+    )
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -58,14 +104,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         password=entry.data.get(CONF_PASSWORD),
     )
 
-    device = NarwalDevice(
-        device_id=entry.data[CONF_DEVICE_ID],
-        robot_id=entry.data[CONF_ROBOT_ID],
-        name=entry.data.get(CONF_DEVICE_NAME, "Narwal Robot"),
-        model=entry.data.get(CONF_ROBOT_MODEL, "J1"),
-        firmware_version=entry.data.get(CONF_FIRMWARE_VERSION, ""),
-        inner_firmware_version=entry.data.get(CONF_INNER_FIRMWARE_VERSION, ""),
-    )
+    device = await _async_resolve_device(hass, entry, cloud)
 
     poll_interval = int(
         entry.options.get(
