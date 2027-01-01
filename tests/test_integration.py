@@ -38,6 +38,7 @@ from custom_components.narwal_robot.const import (
 from custom_components.narwal_robot.diagnostics import (
     async_get_config_entry_diagnostics,
 )
+from custom_components.narwal_robot.helpers import merge_device_metadata
 from custom_components.narwal_robot.sensor import (
     _CLEAN_MODE_OPTIONS,
     _ERROR_OPTIONS,
@@ -1179,6 +1180,19 @@ async def test_send_command_start_clean_validation(hass: HomeAssistant) -> None:
                 },
                 blocking=True,
             )
+
+        # Unrecognized/typo keys must raise without starting a saved-plan clean
+        with pytest.raises(ServiceValidationError):
+            await hass.services.async_call(
+                "vacuum",
+                "send_command",
+                {
+                    "entity_id": "vacuum.narwal_j1",
+                    "command": "start_clean",
+                    "params": {"cleanOrder": [2]},
+                },
+                blocking=True,
+            )
         mock_start.assert_not_awaited()
 
         # README example succeeds with exact validated arguments
@@ -1215,3 +1229,44 @@ async def test_send_command_start_clean_validation(hass: HomeAssistant) -> None:
         entry = hass.config_entries.async_entries(DOMAIN)[0]
         assert await hass.config_entries.async_unload(entry.entry_id)
         await hass.async_block_till_done()
+
+
+def test_merge_device_metadata_clears_stale_inner_on_outer_update() -> None:
+    """Verify outer firmware update without inner version clears stale inner version."""
+    existing = {
+        CONF_DEVICE_ID: "m",
+        CONF_ROBOT_ID: "uuid_real",
+        CONF_DEVICE_NAME: "Narwal J1",
+        CONF_FIRMWARE_VERSION: "4.2.0",
+        CONF_INNER_FIRMWARE_VERSION: "4.2.0",
+    }
+
+    # Discovery reports neither firmware version -> preserve both cached versions
+    neither = merge_device_metadata(
+        existing,
+        NarwalDevice(
+            device_id="m",
+            robot_id="m",
+            name="Narwal Robot",
+            firmware_version="",
+            inner_firmware_version="",
+        ),
+    )
+    assert neither.firmware_version == "4.2.0"
+    assert neither.inner_firmware_version == "4.2.0"
+    assert neither.version_for_check == "4.2.0"
+
+    # Discovery reports updated outer version without inner -> invalidate stale inner
+    outer_only_update = merge_device_metadata(
+        existing,
+        NarwalDevice(
+            device_id="m",
+            robot_id="m",
+            name="Narwal Robot",
+            firmware_version="4.3.0",
+            inner_firmware_version="",
+        ),
+    )
+    assert outer_only_update.firmware_version == "4.3.0"
+    assert outer_only_update.inner_firmware_version == ""
+    assert outer_only_update.version_for_check == "4.3.0"

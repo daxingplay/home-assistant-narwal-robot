@@ -28,6 +28,7 @@ _RETURNING_CODES = {600, 901}
 _PAUSABLE_CODES = _CLEANING_CODES | _RETURNING_CODES
 _DOCKED_CODES = {100, 500, 903}
 _IDLE_CODE = 100
+_START_CLEAN_KEYS: frozenset[str] = frozenset({"clean_order", "floor_type", "quick"})
 
 
 def _parse_int_list(value: Any, field_name: str) -> list[int] | None:
@@ -50,6 +51,10 @@ def _parse_start_clean_params(
         return None, None, False
     if not isinstance(params, Mapping):
         msg = "start_clean params must be a mapping"
+        raise ServiceValidationError(msg)
+    unknown_keys = sorted(str(key) for key in params if key not in _START_CLEAN_KEYS)
+    if unknown_keys:
+        msg = f"Unsupported start_clean parameter(s): {', '.join(unknown_keys)}"
         raise ServiceValidationError(msg)
     clean_order = _parse_int_list(params.get("clean_order"), "clean_order")
     floor_type = _parse_int_list(params.get("floor_type"), "floor_type")

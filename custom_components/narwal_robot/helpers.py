@@ -78,12 +78,15 @@ def merge_device_metadata(
     else:
         model = existing_model or _DEFAULT_ROBOT_MODEL
 
-    firmware_version = discovered.firmware_version or str(
-        existing.get(CONF_FIRMWARE_VERSION) or ""
-    )
-    inner_firmware_version = discovered.inner_firmware_version or str(
-        existing.get(CONF_INNER_FIRMWARE_VERSION) or ""
-    )
+    existing_fw = str(existing.get(CONF_FIRMWARE_VERSION) or "")
+    existing_inner_fw = str(existing.get(CONF_INNER_FIRMWARE_VERSION) or "")
+    firmware_version = discovered.firmware_version or existing_fw
+    if discovered.inner_firmware_version:
+        inner_firmware_version = discovered.inner_firmware_version
+    elif discovered.firmware_version and discovered.firmware_version != existing_fw:
+        inner_firmware_version = ""
+    else:
+        inner_firmware_version = existing_inner_fw
 
     return NarwalDevice(
         device_id=device_id,
