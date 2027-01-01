@@ -89,7 +89,7 @@ jobs:
 
       - name: Run pytest
         run: |
-          pytest -v --timeout=35 --cov=custom_components.narwal_robot tests
+          pytest -v --timeout=35 -p no:sugar -p no:respx --cov=custom_components.narwal_robot tests
           coverage lcov
 
       - name: Upload Coverage Results
