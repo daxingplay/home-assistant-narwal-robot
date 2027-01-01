@@ -7,26 +7,84 @@ on:
   pull_request:
     branches:
       - "main"
+  schedule:
+    # Weekly, to catch breakage from new Home Assistant releases.
+    - cron: "0 0 * * 1"
+  workflow_dispatch:
 
 permissions: {}
 
 jobs:
   tests:
-    name: "Pytest"
+    name: "Pytest (${{ matrix.ha-version }} / py${{ matrix.python-version }})"
     runs-on: "ubuntu-latest"
+    strategy:
+      fail-fast: false
+      matrix:
+        # Home Assistant 2025.1.0 is the oldest supported release; see hacs.json.
+        include:
+          - ha-version: "2025.1.4"
+            python-version: "3.12"
+            # Oldest supported release and last release supporting Python 3.12
+            pytest-homeassistant-custom-component-version: 0.13.205
+          - ha-version: "2025.8.3"
+            python-version: "3.13"
+            pytest-homeassistant-custom-component-version: 0.13.272
+          - ha-version: "2026.1.3"
+            python-version: "3.13"
+            pytest-homeassistant-custom-component-version: 0.13.308
+          - ha-version: "2026.6.4"
+            python-version: "3.14"
+            pytest-homeassistant-custom-component-version: 0.13.340
+          - ha-version: "2026.8.2"
+            python-version: "3.14"
+            pytest-homeassistant-custom-component-version: 0.13.356
+          - ha-version: "2026.10.4"
+            python-version: "3.14"
+            pytest-homeassistant-custom-component-version: 0.13.375
+          - ha-version: "2026.11.3"
+            python-version: "3.14"
+            pytest-homeassistant-version: 2026.11.3
+          - ha-version: "2026.12.4"
+            python-version: "3.14"
+            pytest-homeassistant-version: 2026.12.4
     steps:
       - name: Checkout the repository
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           persist-credentials: false
 
-      - name: Set up Python
+      - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
 
       - name: Install test dependencies
-        run: python3 -m pip install -r requirements_test.txt
+        run: |
+          if [[ -n "${{ matrix.pytest-homeassistant-version }}" ]]; then
+            sed -i -E 's/^pytest-homeassistant-custom-component.*/pytest-homeassistant==${{ matrix.pytest-homeassistant-version }}/' requirements_test.txt
+            python3 -m pip install -r requirements_test.txt pytest-timeout
+          else
+            sed -i -E 's/^pytest-homeassistant-custom-component.*/pytest-homeassistant-custom-component==${{ matrix.pytest-homeassistant-custom-component-version }}/' requirements_test.txt
+            python3 -m pip install -r requirements_test.txt
+          fi
+          # Pin josepy<2 only for Python 3.12 + pytest-homeassistant-custom-component>=0.13.128
+          # (acme uses ComparableX509, removed in josepy 2.0)
+          if [[ "${{ matrix.python-version }}" == "3.12" ]] && [[ -n "${{ matrix.pytest-homeassistant-custom-component-version }}" ]]; then
+            python3 -m pip install 'josepy<2'
+          fi
+          # aiodns < 3.6 declares `pycares>=4.9.0` with no upper bound, but
+          # pycares 5 removed symbols aiodns uses at import time. Only the
+          # matrix entries pinning such an aiodns need the older pycares.
+          if python3 -c "import sys; from importlib.metadata import version; from packaging.version import Version; sys.exit(0 if Version(version('aiodns')) < Version('3.6') else 1)"; then
+            python3 -m pip install 'pycares<5'
+          fi
+          # habluetooth 10 removed habluetooth.util.recover_adapter, which
+          # older pytest-homeassistant(-custom-component) releases still patch
+          # in mock_bluetooth_adapters.
+          if python3 -c "import importlib, importlib.util, pathlib, sys, habluetooth.util; mods = [importlib.import_module(f'{p}.plugins') for p in ('pytest_homeassistant', 'pytest_homeassistant_custom_component') if importlib.util.find_spec(p)]; sys.exit(0 if not hasattr(habluetooth.util, 'recover_adapter') and any('habluetooth.util.recover_adapter' in pathlib.Path(m.__file__).read_text() for m in mods) else 1)" 2>/dev/null; then
+            python3 -m pip install 'habluetooth<10'
+          fi
 
       - name: Run pytest
-        run: pytest -v tests
+        run: pytest -v --timeout=35 tests
