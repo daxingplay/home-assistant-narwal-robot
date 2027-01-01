@@ -2,6 +2,7 @@
 
 [![GitHub Release][releases-shield]][releases]
 [![Tests][tests-shield]][tests]
+[![Coverage][coverage-shield]][coverage]
 [![Validate][validate-shield]][validate]
 [![Lint][lint-shield]][lint]
 [![License][license-shield]][license]
@@ -71,6 +72,8 @@ pytest -v tests
 [releases]: https://github.com/daxingplay/home-assistant-narwal-robot/releases
 [tests-shield]: https://img.shields.io/github/actions/workflow/status/daxingplay/home-assistant-narwal-robot/test.yml?branch=main&label=tests&style=flat-square
 [tests]: https://github.com/daxingplay/home-assistant-narwal-robot/actions/workflows/test.yml
+[coverage-shield]: https://img.shields.io/coverallsCoverage/github/daxingplay/home-assistant-narwal-robot?style=flat-square
+[coverage]: https://coveralls.io/github/daxingplay/home-assistant-narwal-robot?branch=main
 [validate-shield]: https://img.shields.io/github/actions/workflow/status/daxingplay/home-assistant-narwal-robot/validate.yml?branch=main&label=validate&style=flat-square
 [validate]: https://github.com/daxingplay/home-assistant-narwal-robot/actions/workflows/validate.yml
 [lint-shield]: https://img.shields.io/github/actions/workflow/status/daxingplay/home-assistant-narwal-robot/lint.yml?branch=main&label=lint&style=flat-square

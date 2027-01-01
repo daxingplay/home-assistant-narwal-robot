@@ -12,7 +12,8 @@ on:
     - cron: "0 0 * * 1"
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
   tests:
@@ -63,7 +64,7 @@ jobs:
         run: |
           if [[ -n "${{ matrix.pytest-homeassistant-version }}" ]]; then
             sed -i -E 's/^pytest-homeassistant-custom-component.*/pytest-homeassistant==${{ matrix.pytest-homeassistant-version }}/' requirements_test.txt
-            python3 -m pip install -r requirements_test.txt pytest-timeout
+            python3 -m pip install -r requirements_test.txt pytest-cov pytest-timeout
           else
             sed -i -E 's/^pytest-homeassistant-custom-component.*/pytest-homeassistant-custom-component==${{ matrix.pytest-homeassistant-custom-component-version }}/' requirements_test.txt
             python3 -m pip install -r requirements_test.txt
@@ -87,4 +88,26 @@ jobs:
           fi
 
       - name: Run pytest
-        run: pytest -v --timeout=35 tests
+        run: |
+          pytest -v --timeout=35 --cov=custom_components.narwal_robot tests
+          coverage lcov
+
+      - name: Upload Coverage Results
+        uses: coverallsapp/github-action@v2
+        with:
+          github-token: ${{ secrets.github_token }}
+          path-to-lcov: coverage.lcov
+          parallel: true
+          flag-name: run-${{ matrix.ha-version }}-py${{ matrix.python-version }}
+
+  finish:
+    name: "Finish coverage"
+    needs: tests
+    if: ${{ always() }}
+    runs-on: "ubuntu-latest"
+    steps:
+      - name: Close parallel Coveralls build
+        uses: coverallsapp/github-action@v2
+        with:
+          github-token: ${{ secrets.github_token }}
+          parallel-finished: true
