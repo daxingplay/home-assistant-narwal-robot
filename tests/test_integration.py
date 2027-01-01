@@ -10,14 +10,23 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from homeassistant import config_entries
 from homeassistant.components.diagnostics import REDACTED
+from homeassistant.components.vacuum import VacuumActivity
 from homeassistant.const import STATE_UNKNOWN
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed,
+    HomeAssistantError,
+    ServiceValidationError,
+)
 from homeassistant.helpers.selector import TextSelector, TextSelectorType
+from homeassistant.helpers.update_coordinator import UpdateFailed
 from pynarwalrobot import (
     LANGUAGE_TYPES,
     VOLUME_MODES,
+    NarwalAuthError,
+    NarwalCommandError,
     NarwalConnectionError,
     NarwalDevice,
+    NarwalError,
     NarwalRobotState,
 )
 
@@ -31,6 +40,7 @@ from custom_components.narwal_robot.const import (
     CONF_INNER_FIRMWARE_VERSION,
     CONF_MOBILE,
     CONF_PASSWORD,
+    CONF_POLL_INTERVAL,
     CONF_REGION,
     CONF_ROBOT_ID,
     DOMAIN,
@@ -1270,3 +1280,462 @@ def test_merge_device_metadata_clears_stale_inner_on_outer_update() -> None:
     assert outer_only_update.firmware_version == "4.3.0"
     assert outer_only_update.inner_firmware_version == ""
     assert outer_only_update.version_for_check == "4.3.0"
+
+
+@pytest.mark.asyncio
+async def test_config_flow_errors_multi_device_and_options_flow(
+    hass: HomeAssistant,
+) -> None:
+    """Cover config flow error branches, multi-device selection, and options flow."""
+    dev1 = NarwalDevice(
+        device_id="dev-1",
+        robot_id="rid-1",
+        name="Narwal One",
+        model="J1",
+        firmware_version="v4.2.0",
+        inner_firmware_version="v4.2.0",
+    )
+    dev2 = NarwalDevice(
+        device_id="dev-2",
+        robot_id="rid-2",
+        name="Narwal Two",
+        model="J1",
+        firmware_version="v4.2.0",
+        inner_firmware_version="v4.2.0",
+    )
+    mock_state = NarwalRobotState.from_payload(
+        {"robot_status": 100, "clean_mode": 3, "battery_per": 100}
+    )
+
+    login_mock = AsyncMock(
+        side_effect=[
+            NarwalAuthError("bad creds"),
+            NarwalConnectionError("offline"),
+            NarwalError("unexpected"),
+            "tok",
+            "tok",
+        ]
+    )
+    devices_mock = AsyncMock(
+        side_effect=[
+            [],  # no_devices error
+            [dev1, dev2],  # select_device step
+            [dev1, dev2],  # initial setup
+            [dev1, dev2],  # reload after options change
+        ]
+    )
+
+    with (
+        patch(
+            "custom_components.narwal_robot.async_get_clientsession",
+            return_value=None,
+        ),
+        patch(
+            "custom_components.narwal_robot.config_flow.async_get_clientsession",
+            return_value=None,
+        ),
+        patch(
+            "custom_components.narwal_robot.coordinator.async_get_clientsession",
+            return_value=None,
+        ),
+        patch(
+            "custom_components.narwal_robot.config_flow.NarwalCloudClient.login",
+            new=login_mock,
+        ),
+        patch(
+            "custom_components.narwal_robot.config_flow.NarwalCloudClient.get_devices",
+            new=devices_mock,
+        ),
+        patch(
+            "custom_components.narwal_robot.coordinator.NarwalJ1WebSocketClient.connect",
+            new=AsyncMock(),
+        ),
+        patch(
+            "custom_components.narwal_robot.coordinator.NarwalJ1WebSocketClient.disconnect",
+            new=AsyncMock(),
+        ),
+        patch(
+            "custom_components.narwal_robot.coordinator.NarwalJ1WebSocketClient.poll_status",
+            new=AsyncMock(return_value=mock_state),
+        ),
+    ):
+        init_res = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": "user"}
+        )
+
+        # Missing both mobile and email
+        res = await hass.config_entries.flow.async_configure(
+            init_res["flow_id"],
+            {CONF_REGION: "cn", CONF_PASSWORD: "secret"},
+        )
+        assert res["type"] == "form"
+        assert res["errors"] == {"base": "missing_account"}
+
+        # Invalid auth, connection error, unexpected error, and no devices
+        for expected_err in ("invalid_auth", "cannot_connect", "unknown", "no_devices"):
+            res = await hass.config_entries.flow.async_configure(
+                init_res["flow_id"],
+                {
+                    CONF_REGION: "cn",
+                    CONF_EMAIL: "user@example.com",
+                    CONF_PASSWORD: "secret",
+                },
+            )
+            assert res["type"] == "form"
+            assert res["errors"] == {"base": expected_err}
+
+        # Multiple devices -> select_device step
+        select_res = await hass.config_entries.flow.async_configure(
+            init_res["flow_id"],
+            {
+                CONF_REGION: "cn",
+                CONF_EMAIL: "user@example.com",
+                CONF_PASSWORD: "secret",
+            },
+        )
+        assert select_res["type"] == "form"
+        assert select_res["step_id"] == "select_device"
+
+        created = await hass.config_entries.flow.async_configure(
+            select_res["flow_id"],
+            {CONF_DEVICE_ID: "dev-2"},
+        )
+        assert created["type"] == "create_entry"
+        assert created["data"][CONF_DEVICE_ID] == "dev-2"
+        await hass.async_block_till_done()
+
+        # Options flow updates poll_interval and triggers reload
+        entry = hass.config_entries.async_entries(DOMAIN)[0]
+        opt_init = await hass.config_entries.options.async_init(entry.entry_id)
+        assert opt_init["type"] == "form"
+        opt_done = await hass.config_entries.options.async_configure(
+            opt_init["flow_id"],
+            {CONF_POLL_INTERVAL: 60},
+        )
+        assert opt_done["type"] == "create_entry"
+        await hass.async_block_till_done()
+
+        coordinator = hass.data[DOMAIN][entry.entry_id]
+        expected_poll_seconds = 60
+        assert coordinator.update_interval is not None
+        assert int(coordinator.update_interval.total_seconds()) == expected_poll_seconds
+
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done()
+
+
+@pytest.mark.asyncio
+async def test_setup_auth_error_and_coordinator_error_paths(
+    hass: HomeAssistant,
+) -> None:
+    """Cover setup auth failure and coordinator update/action error paths."""
+    mock_device = NarwalDevice(
+        device_id="11-04-fa-1f",
+        robot_id="uuid_j1_001",
+        name="Narwal J1",
+        model="J1",
+        firmware_version="v4.2.0",
+        inner_firmware_version="v4.2.0",
+    )
+    mock_state = NarwalRobotState.from_payload(
+        {"robot_status": 100, "clean_mode": 3, "battery_per": 100}
+    )
+
+    with (
+        patch(
+            "custom_components.narwal_robot.async_get_clientsession",
+            return_value=None,
+        ),
+        patch(
+            "custom_components.narwal_robot.config_flow.async_get_clientsession",
+            return_value=None,
+        ),
+        patch(
+            "custom_components.narwal_robot.coordinator.async_get_clientsession",
+            return_value=None,
+        ),
+        patch(
+            "custom_components.narwal_robot.config_flow.NarwalCloudClient.login",
+            new=AsyncMock(return_value="tok"),
+        ),
+        patch(
+            "custom_components.narwal_robot.config_flow.NarwalCloudClient.get_devices",
+            new=AsyncMock(
+                side_effect=[
+                    [mock_device],  # config flow
+                    [mock_device],  # initial setup
+                    NarwalAuthError("expired"),  # reload triggers ConfigEntryAuthFailed
+                ]
+            ),
+        ),
+        patch(
+            "custom_components.narwal_robot.coordinator.NarwalJ1WebSocketClient.connect",
+            new=AsyncMock(),
+        ),
+        patch(
+            "custom_components.narwal_robot.coordinator.NarwalJ1WebSocketClient.disconnect",
+            new=AsyncMock(),
+        ) as mock_disconnect,
+        patch(
+            "custom_components.narwal_robot.coordinator.NarwalJ1WebSocketClient.poll_status",
+            new=AsyncMock(
+                side_effect=[
+                    mock_state,
+                    NarwalAuthError("token invalid"),
+                    NarwalConnectionError("socket lost"),
+                ]
+            ),
+        ),
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": "user"}
+        )
+        result2 = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {
+                CONF_REGION: "cn",
+                CONF_AREA_CODE: "86",
+                CONF_MOBILE: "13800000000",
+                CONF_PASSWORD: "secret",
+            },
+        )
+        assert result2["type"] == "create_entry"
+        await hass.async_block_till_done()
+
+        entry = hass.config_entries.async_entries(DOMAIN)[0]
+        coordinator = hass.data[DOMAIN][entry.entry_id]
+
+        # _async_update_data maps NarwalAuthError -> ConfigEntryAuthFailed
+        with pytest.raises(ConfigEntryAuthFailed):
+            await coordinator._async_update_data()
+
+        # _async_update_data maps NarwalConnectionError -> disconnect + UpdateFailed
+        with pytest.raises(UpdateFailed):
+            await coordinator._async_update_data()
+        assert mock_disconnect.await_count == 1
+
+        # async_send_action maps NarwalAuthError -> ConfigEntryAuthFailed
+        async def _raise_auth() -> dict[str, int]:
+            msg = "expired"
+            raise NarwalAuthError(msg)
+
+        with pytest.raises(ConfigEntryAuthFailed):
+            await coordinator.async_send_action("test", _raise_auth())
+
+        # async_send_action maps generic NarwalCommandError -> HomeAssistantError
+        # without disconnecting ws
+        async def _raise_cmd() -> dict[str, int]:
+            msg = "code=2013"
+            raise NarwalCommandError(msg)
+
+        with pytest.raises(HomeAssistantError):
+            await coordinator.async_send_action("test", _raise_cmd())
+        assert mock_disconnect.await_count == 1
+
+        # _handle_push_state safely returns when update_interval is None
+        coordinator.update_interval = None
+        coordinator._handle_push_state(mock_state)
+
+        # Reload with NarwalAuthError during _async_resolve_device triggers reauth
+        assert await hass.config_entries.async_reload(entry.entry_id) is False
+        await hass.async_block_till_done()
+        assert entry.state == config_entries.ConfigEntryState.SETUP_ERROR
+
+
+@pytest.mark.asyncio
+async def test_vacuum_commands_select_language_and_edge_states(
+    hass: HomeAssistant,
+) -> None:
+    """Cover vacuum stop/send_command shortcuts, language select, and None/error."""
+    mock_device = NarwalDevice(
+        device_id="11-04-fa-1f",
+        robot_id="uuid_j1_001",
+        name="Narwal J1",
+        model="J1",
+        firmware_version="v4.2.0",
+        inner_firmware_version="v4.2.0",
+    )
+    mock_state = NarwalRobotState.from_payload(
+        {
+            "robot_status": 100,
+            "clean_mode": None,
+            "battery_per": 100,
+            "error_code": 3018,
+            "language": 0,
+        }
+    )
+
+    with (
+        patch(
+            "custom_components.narwal_robot.async_get_clientsession",
+            return_value=None,
+        ),
+        patch(
+            "custom_components.narwal_robot.config_flow.async_get_clientsession",
+            return_value=None,
+        ),
+        patch(
+            "custom_components.narwal_robot.coordinator.async_get_clientsession",
+            return_value=None,
+        ),
+        patch(
+            "custom_components.narwal_robot.config_flow.NarwalCloudClient.login",
+            new=AsyncMock(return_value="tok"),
+        ),
+        patch(
+            "custom_components.narwal_robot.config_flow.NarwalCloudClient.get_devices",
+            new=AsyncMock(return_value=[mock_device]),
+        ),
+        patch(
+            "custom_components.narwal_robot.coordinator.NarwalJ1WebSocketClient.connect",
+            new=AsyncMock(),
+        ),
+        patch(
+            "custom_components.narwal_robot.coordinator.NarwalJ1WebSocketClient.disconnect",
+            new=AsyncMock(),
+        ),
+        patch(
+            "custom_components.narwal_robot.coordinator.NarwalJ1WebSocketClient.poll_status",
+            new=AsyncMock(return_value=mock_state),
+        ),
+        patch(
+            "custom_components.narwal_robot.coordinator.NarwalJ1WebSocketClient.stop_clean",
+            new=AsyncMock(return_value={"code": 0}),
+        ) as mock_stop,
+        patch(
+            "custom_components.narwal_robot.coordinator.NarwalJ1WebSocketClient.wash_mop",
+            new=AsyncMock(return_value={"code": 0}),
+        ) as mock_wash,
+        patch(
+            "custom_components.narwal_robot.coordinator.NarwalJ1WebSocketClient.build_map",
+            new=AsyncMock(return_value={"code": 0}),
+        ) as mock_map,
+        patch(
+            "custom_components.narwal_robot.coordinator.NarwalJ1WebSocketClient.reboot",
+            new=AsyncMock(return_value={"code": 0}),
+        ) as mock_reboot,
+        patch(
+            "custom_components.narwal_robot.coordinator.NarwalJ1WebSocketClient.send_command",
+            new=AsyncMock(return_value={"code": 0}),
+        ) as mock_raw,
+        patch(
+            "custom_components.narwal_robot.coordinator.NarwalJ1WebSocketClient.start_clean",
+            new=AsyncMock(return_value={"code": 0}),
+        ) as mock_start,
+        patch(
+            "custom_components.narwal_robot.coordinator.NarwalJ1WebSocketClient.set_language",
+            new=AsyncMock(return_value={"code": 0}),
+        ) as mock_lang,
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": "user"}
+        )
+        result2 = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {
+                CONF_REGION: "cn",
+                CONF_AREA_CODE: "86",
+                CONF_MOBILE: "13800000000",
+                CONF_PASSWORD: "secret",
+            },
+        )
+        assert result2["type"] == "create_entry"
+        await hass.async_block_till_done()
+
+        # Error code while idle -> VacuumActivity.ERROR; clean_mode None -> unknown
+        vac = hass.states.get("vacuum.narwal_j1")
+        assert vac is not None
+        assert vac.state == VacuumActivity.ERROR
+        clean_mode_sensor = hass.states.get("sensor.narwal_j1_installed_module")
+        assert clean_mode_sensor is not None
+        assert clean_mode_sensor.state == STATE_UNKNOWN
+
+        # Stop & send_command shortcuts + raw service + quick=None/non-bool
+        await hass.services.async_call(
+            "vacuum", "stop", {"entity_id": "vacuum.narwal_j1"}, blocking=True
+        )
+        mock_stop.assert_awaited_once()
+
+        for cmd, mock_fn in (
+            ("wash_mop", mock_wash),
+            ("build_map", mock_map),
+            ("reboot", mock_reboot),
+        ):
+            await hass.services.async_call(
+                "vacuum",
+                "send_command",
+                {"entity_id": "vacuum.narwal_j1", "command": cmd},
+                blocking=True,
+            )
+            mock_fn.assert_awaited_once()
+
+        await hass.services.async_call(
+            "vacuum",
+            "send_command",
+            {
+                "entity_id": "vacuum.narwal_j1",
+                "command": "/pita/custom",
+                "params": {"a": 1},
+            },
+            blocking=True,
+        )
+        mock_raw.assert_awaited_once_with("/pita/custom", {"a": 1})
+
+        await hass.services.async_call(
+            "vacuum",
+            "send_command",
+            {
+                "entity_id": "vacuum.narwal_j1",
+                "command": "start_clean",
+                "params": {"quick": None},
+            },
+            blocking=True,
+        )
+        mock_start.assert_awaited_once_with(
+            clean_order=None, floor_type=None, quick=False
+        )
+
+        with pytest.raises(ServiceValidationError):
+            await hass.services.async_call(
+                "vacuum",
+                "send_command",
+                {
+                    "entity_id": "vacuum.narwal_j1",
+                    "command": "start_clean",
+                    "params": {"quick": 1},
+                },
+                blocking=True,
+            )
+
+        # Language select
+        await hass.services.async_call(
+            "select",
+            "select_option",
+            {"entity_id": "select.narwal_j1_voice_language", "option": "english"},
+            blocking=True,
+        )
+        mock_lang.assert_awaited_once_with(1)
+
+        # Unknown status code (800 upgrading) -> IDLE, and coordinator.data=None -> None
+        entry = hass.config_entries.async_entries(DOMAIN)[0]
+        coordinator = hass.data[DOMAIN][entry.entry_id]
+        coordinator.async_set_updated_data(
+            NarwalRobotState.from_payload({"robot_status": 800, "error_code": 0})
+        )
+        await hass.async_block_till_done()
+        vac_upgrading = hass.states.get("vacuum.narwal_j1")
+        assert vac_upgrading is not None
+        assert vac_upgrading.state == VacuumActivity.IDLE
+
+        coordinator.data = None
+        coordinator.async_update_listeners()
+        await hass.async_block_till_done()
+        vac_none = hass.states.get("vacuum.narwal_j1")
+        assert vac_none is not None
+        assert vac_none.state == STATE_UNKNOWN
+        bat_none = hass.states.get("sensor.narwal_j1_battery")
+        assert bat_none is not None
+        assert bat_none.state == STATE_UNKNOWN
+
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done()
